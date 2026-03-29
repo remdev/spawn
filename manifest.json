@@ -370,6 +370,18 @@
       "interactive_method": "exec",
       "notes": "No cloud provisioning needed. Installs agents and injects OpenRouter credentials locally. Useful for local development and testing."
     },
+    "ssh": {
+      "name": "Any SSH VM",
+      "price": "Varies",
+      "description": "Bring your own VM over SSH (existing server required)",
+      "url": "https://github.com/OpenRouterTeam/spawn/tree/main/sh/ssh",
+      "type": "bring-your-own",
+      "auth": "none",
+      "provision_method": "none (connects to an existing SSH host)",
+      "exec_method": "ssh/scp (or sshpass for password auth)",
+      "interactive_method": "ssh -t user@host",
+      "notes": "Use --host/--user/--port to target any reachable VM. Supports SSH keys by default and password auth via sshpass."
+    },
     "hetzner": {
       "name": "Hetzner Cloud",
       "price": "~€3/mo",
@@ -460,6 +472,12 @@
     "local/codex": "implemented",
     "local/opencode": "implemented",
     "local/kilocode": "implemented",
+    "ssh/claude": "implemented",
+    "ssh/openclaw": "implemented",
+    "ssh/zeroclaw": "implemented",
+    "ssh/codex": "implemented",
+    "ssh/opencode": "implemented",
+    "ssh/kilocode": "implemented",
     "hetzner/claude": "implemented",
     "hetzner/openclaw": "implemented",
     "hetzner/zeroclaw": "implemented",
@@ -497,16 +515,19 @@
     "gcp/hermes": "implemented",
     "sprite/hermes": "implemented",
     "local/junie": "implemented",
+    "ssh/hermes": "implemented",
     "hetzner/junie": "implemented",
     "aws/junie": "implemented",
     "digitalocean/junie": "implemented",
     "gcp/junie": "implemented",
     "sprite/junie": "implemented",
     "local/cursor": "implemented",
+    "ssh/junie": "implemented",
     "hetzner/cursor": "implemented",
     "aws/cursor": "implemented",
     "digitalocean/cursor": "implemented",
     "gcp/cursor": "implemented",
-    "sprite/cursor": "implemented"
+    "sprite/cursor": "implemented",
+    "ssh/cursor": "implemented"
   }
 }

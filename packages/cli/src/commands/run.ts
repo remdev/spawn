@@ -208,6 +208,35 @@ export function showDryRunPreview(manifest: Manifest, agent: string, cloud: stri
   p.log.success("Dry run complete -- no resources were provisioned");
 }
 
+function validateSshEnvConfig(requireHost: boolean, nonInteractive = false): void {
+  const host = process.env.SPAWN_SSH_HOST?.trim();
+  const user = process.env.SPAWN_SSH_USER?.trim();
+  const port = process.env.SPAWN_SSH_PORT?.trim();
+  const auth = process.env.SPAWN_SSH_AUTH?.trim().toLowerCase();
+
+  if (requireHost && !host) {
+    throw new Error("Missing SSH host for cloud=ssh. Pass --host <ip-or-hostname> or set SPAWN_SSH_HOST.");
+  }
+  if (host) {
+    validateConnectionIP(host);
+  }
+  if (user) {
+    validateUsername(user);
+  }
+  if (port) {
+    const parsedPort = Number.parseInt(port, 10);
+    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+      throw new Error(`Invalid SSH port '${port}'. Expected integer 1-65535.`);
+    }
+  }
+  if (auth && auth !== "key" && auth !== "password") {
+    throw new Error(`Invalid SSH auth mode '${auth}'. Use --ssh-auth key or --ssh-auth password.`);
+  }
+  if (nonInteractive && auth === "password" && !process.env.SPAWN_SSH_PASSWORD) {
+    throw new Error("Password auth in non-interactive mode requires SPAWN_SSH_PASSWORD.");
+  }
+}
+
 // ── Script download ──────────────────────────────────────────────────────────
 
 async function downloadScriptWithFallback(primaryUrl: string, fallbackUrl: string): Promise<string> {
@@ -978,6 +1007,20 @@ export async function cmdRunHeadless(agent: string, cloud: string, opts: Headles
     );
   }
 
+  if (resolvedCloud === "ssh") {
+    const sshValidation = tryCatch(() => validateSshEnvConfig(true, true));
+    if (!sshValidation.ok) {
+      headlessError(
+        resolvedAgent,
+        resolvedCloud,
+        "VALIDATION_ERROR",
+        getErrorMessage(sshValidation.error),
+        outputFormat,
+        3,
+      );
+    }
+  }
+
   // Check credentials upfront
   const cloudAuth = manifest.clouds[resolvedCloud].auth;
   if (cloudAuth.toLowerCase() !== "none") {
@@ -1200,6 +1243,14 @@ export async function cmdRun(
   validateRunSecurity(agent, cloud, prompt);
   ({ agent, cloud } = detectAndFixSwappedArgs(manifest, agent, cloud));
   validateEntities(manifest, agent, cloud);
+
+  if (cloud === "ssh") {
+    const sshValidation = tryCatch(() => validateSshEnvConfig(false, process.env.SPAWN_NON_INTERACTIVE === "1"));
+    if (!sshValidation.ok) {
+      p.log.error(getErrorMessage(sshValidation.error));
+      process.exit(1);
+    }
+  }
 
   if (dryRun) {
     showDryRunPreview(manifest, agent, cloud, prompt);

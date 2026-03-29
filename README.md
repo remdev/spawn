@@ -2,7 +2,7 @@
 
 Launch any AI agent on any cloud with a single command. Coding agents, research agents, self-hosted AI tools — Spawn deploys them all. All models powered by [OpenRouter](https://openrouter.ai). (ALPHA software, use at your own risk!)
 
-**8 agents. 6 clouds. 48 working combinations. Zero config.**
+**9 agents. 7 clouds. 63 working combinations. Zero config.**
 
 ## Install
 
@@ -30,6 +30,7 @@ spawn matrix                  # Show the full agent x cloud matrix
 spawn                                    # Interactive picker
 spawn claude sprite                      # Claude Code on Sprite
 spawn codex hetzner                      # Codex CLI on Hetzner
+spawn claude ssh --host 203.0.113.10 --user ubuntu  # Deploy to existing SSH VM
 spawn claude sprite --prompt "Fix bugs"  # Non-interactive with prompt
 spawn codex sprite -p "Add tests"        # Short form
 spawn claude                             # Show clouds available for Claude
@@ -54,6 +55,7 @@ spawn delete -c hetzner                  # Delete a server on Hetzner
 | `spawn <agent> <cloud> --config <file>` | Load options from a JSON config file |
 | `spawn <agent> <cloud> --steps <list>` | Comma-separated setup steps to enable |
 | `spawn <agent> <cloud> --custom` | Show interactive size/region pickers |
+| `spawn <agent> ssh --host <host> --user <user> [--port <port>]` | Deploy to any existing SSH VM |
 | `spawn <agent>` | Show available clouds for an agent |
 | `spawn <cloud>` | Show available agents for a cloud |
 | `spawn matrix` | Full agent x cloud matrix |
@@ -208,8 +210,17 @@ export OPENROUTER_API_KEY=sk-or-v1-xxxxx
 export HCLOUD_TOKEN=...           # For Hetzner
 export DO_API_TOKEN=...           # For DigitalOcean
 
+# SSH target (for cloud=ssh)
+export SPAWN_SSH_HOST=203.0.113.10
+export SPAWN_SSH_USER=ubuntu
+export SPAWN_SSH_PORT=22
+# Optional: password auth mode (requires sshpass)
+# export SPAWN_SSH_AUTH=password
+# export SPAWN_SSH_PASSWORD='your-password'
+
 # Run non-interactively
 spawn claude hetzner
+spawn claude ssh --headless --output json
 ```
 
 You can also use inline environment variables:
@@ -220,7 +231,37 @@ OPENROUTER_API_KEY=sk-or-v1-xxxxx spawn claude sprite
 
 Get your OpenRouter API key at: https://openrouter.ai/settings/keys
 
-For cloud-specific auth, see each cloud's README in this repository.
+For cloud-specific auth and setup notes (including SSH mode), see each cloud README in this repository.
+
+### Existing VM via SSH
+
+Use the `ssh` cloud when you already have a VM and just want Spawn to install/configure the agent on it:
+
+```bash
+spawn claude ssh --host 203.0.113.10 --user ubuntu
+spawn codex ssh --host dev.example.com --user root --port 2222
+```
+
+Password mode is supported with `sshpass`:
+
+```bash
+SPAWN_SSH_PASSWORD='your-password' \
+  spawn claude ssh --host 203.0.113.10 --user ubuntu --ssh-auth password
+```
+
+For headless/CI:
+
+```bash
+export OPENROUTER_API_KEY=sk-or-v1-xxxxx
+export SPAWN_SSH_HOST=203.0.113.10
+export SPAWN_SSH_USER=ubuntu
+export SPAWN_SSH_PORT=22
+spawn claude ssh --headless --output json
+```
+
+Security notes:
+- Prefer SSH keys over passwords.
+- If you use passwords, avoid passing secrets directly in shell history; prefer ephemeral env vars/CI secrets.
 
 ## Troubleshooting
 
