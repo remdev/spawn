@@ -224,10 +224,24 @@ describe("Commands Display Output", () => {
       expect(output).toContain("--prompt-file");
     });
 
+    it("should show ssh cloud usage and auth flags", () => {
+      cmdHelp();
+      const output = consoleMocks.log.mock.calls.map((c: unknown[]) => c.join(" ")).join("\n");
+      expect(output).toContain("spawn <agent> ssh --host <host> --user <user> [--port <port>]");
+      expect(output).toContain("--ssh-auth");
+    });
+
     it("should mention SPAWN_NO_UNICODE env var", () => {
       cmdHelp();
       const output = consoleMocks.log.mock.calls.map((c: unknown[]) => c.join(" ")).join("\n");
       expect(output).toContain("SPAWN_NO_UNICODE");
+    });
+
+    it("should mention SSH-specific environment variables", () => {
+      cmdHelp();
+      const output = consoleMocks.log.mock.calls.map((c: unknown[]) => c.join(" ")).join("\n");
+      expect(output).toContain("SPAWN_SSH_HOST");
+      expect(output).toContain("SPAWN_SSH_PASSWORD");
     });
 
     it("should show install section with curl command", () => {
