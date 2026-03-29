@@ -21,6 +21,8 @@ function getHelpUsageSection(): string {
                                      Load all options from a JSON config file
   spawn <agent> <cloud> --steps <list>
                                      Comma-separated setup steps to enable
+  spawn <agent> ssh --host <host> --user <user> [--port <port>]
+                                     Deploy to any existing SSH VM
   spawn <agent>                      Interactive cloud picker for agent
   spawn <cloud>                      Show available agents for cloud
   spawn list                         Browse and rerun previous spawns (aliases: ls, history)
@@ -71,6 +73,10 @@ function getHelpExamplesSection(): string {
   spawn claude gcp --zone us-east1-b  ${pc.dim("# Use a specific GCP zone")}
   spawn claude gcp --size e2-standard-4
                                      ${pc.dim("# Use a specific machine type")}
+  spawn claude ssh --host 203.0.113.10 --user ubuntu
+                                     ${pc.dim("# Deploy to an existing VM over SSH")}
+  SPAWN_SSH_PASSWORD=... spawn claude ssh --host 203.0.113.10 --user ubuntu --ssh-auth password
+                                     ${pc.dim("# Use SSH password auth (requires sshpass)")}
   spawn codex gcp --model openai/gpt-5.3-codex
                                      ${pc.dim("# Override the default LLM model")}
   spawn opencode gcp --dry-run       ${pc.dim("# Preview without provisioning")}
@@ -125,6 +131,11 @@ function getHelpEnvVarsSection(): string {
   ${pc.cyan("SPAWN_HOME")}                Override spawn data directory (default: ~/.spawn)
   ${pc.cyan("SPAWN_DEBUG=1")}             Show debug output (unicode detection, etc.)
   ${pc.cyan("SPAWN_ENABLED_STEPS")}       Comma-separated setup steps (set by --steps/--config)
+  ${pc.cyan("SPAWN_SSH_HOST")}            SSH target host for cloud=ssh (same as --host)
+  ${pc.cyan("SPAWN_SSH_USER")}            SSH target user for cloud=ssh (same as --user)
+  ${pc.cyan("SPAWN_SSH_PORT")}            SSH target port for cloud=ssh (same as --port, default 22)
+  ${pc.cyan("SPAWN_SSH_AUTH")}            SSH auth mode for cloud=ssh: key|password (same as --ssh-auth)
+  ${pc.cyan("SPAWN_SSH_PASSWORD")}        SSH password for cloud=ssh password mode (requires sshpass)
   ${pc.cyan("TELEGRAM_BOT_TOKEN")}       Telegram bot token for non-interactive setup
   ${pc.cyan("SPAWN_HEADLESS=1")}          Set automatically in --headless mode (for scripts)
   ${pc.cyan("SPAWN_CUSTOM=1")}           Set automatically in --custom mode (show size/region pickers)`;

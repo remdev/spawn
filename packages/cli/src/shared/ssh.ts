@@ -298,6 +298,8 @@ export async function startSshTunnel(opts: {
 export interface WaitForSshOpts {
   host: string;
   user: string;
+  /** SSH port. Default: 22. */
+  port?: number;
   /** Maximum total attempts across both phases. Default: 36 (~3 min). */
   maxAttempts?: number;
   /** Path to SSH identity file (e.g. ~/.ssh/id_ed25519). */
@@ -321,6 +323,7 @@ export interface WaitForSshOpts {
  */
 export async function waitForSsh(opts: WaitForSshOpts): Promise<void> {
   const { host, user, sshKeyPath, extraSshOpts } = opts;
+  const port = opts.port ?? 22;
   const maxAttempts = opts.maxAttempts ?? 36;
 
   // Build SSH args
@@ -335,28 +338,28 @@ export async function waitForSsh(opts: WaitForSshOpts): Promise<void> {
   }
 
   // ── Phase 1: TCP probe ────────────────────────────────────────────────────
-  logStep("Waiting for SSH port to open...");
+  logStep(`Waiting for SSH port ${port} to open...`);
   let attempt = 0;
   let tcpOpen = false;
   while (attempt < maxAttempts) {
     attempt += 1;
-    const open = await tcpCheck(host, 22, 2000);
+    const open = await tcpCheck(host, port, 2000);
     if (open) {
       tcpOpen = true;
       logStepDone();
-      logInfo("SSH port 22 is open");
+      logInfo(`SSH port ${port} is open`);
       break;
     }
     if (attempt % 5 === 0 || attempt === 1) {
-      logStepInline(`Waiting for SSH port... (${attempt}/${maxAttempts} attempts)`);
+      logStepInline(`Waiting for SSH port ${port}... (${attempt}/${maxAttempts} attempts)`);
     }
     await sleep(2000);
   }
 
   if (!tcpOpen) {
     logStepDone();
-    logError(`SSH port 22 never opened after ${maxAttempts} attempts`);
-    throw new Error("SSH connectivity timeout — port 22 never opened");
+    logError(`SSH port ${port} never opened after ${maxAttempts} attempts`);
+    throw new Error(`SSH connectivity timeout — port ${port} never opened`);
   }
 
   // ── Phase 2: SSH handshake ────────────────────────────────────────────────
@@ -371,6 +374,8 @@ export async function waitForSsh(opts: WaitForSshOpts): Promise<void> {
         [
           "ssh",
           ...sshArgs,
+          "-p",
+          String(port),
           `${user}@${host}`,
           "echo ok",
         ],

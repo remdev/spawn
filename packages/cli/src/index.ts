@@ -125,6 +125,9 @@ function checkUnknownFlags(args: string[]): void {
     console.error(`    ${pc.cyan("--size, --machine-type")}  Set instance size (e.g. e2-standard-4, s-2vcpu-2gb)`);
     console.error(`    ${pc.cyan("--model, -m <id>")}    Set the LLM model (e.g. openai/gpt-5.3-codex)`);
     console.error(`    ${pc.cyan("--name")}              Set the spawn/resource name`);
+    console.error(`    ${pc.cyan("--host")}              SSH target host (for cloud: ssh)`);
+    console.error(`    ${pc.cyan("--port")}              SSH target port (for cloud: ssh, default 22)`);
+    console.error(`    ${pc.cyan("--ssh-auth")}          SSH auth mode: key or password (for cloud: ssh)`);
     console.error(`    ${pc.cyan("--reauth")}            Force re-prompting for cloud credentials`);
     console.error(`    ${pc.cyan("--config <path>")}     Load config from JSON file`);
     console.error(`    ${pc.cyan("--steps <list>")}      Comma-separated setup steps to enable`);
@@ -540,6 +543,66 @@ function warnExtraArgs(filteredArgs: string[], maxExpected: number): void {
   }
 }
 
+/** Parse SSH-target flags for `spawn <agent> ssh ...` and persist to env vars. */
+function extractSshRunFlags(args: string[]): string[] {
+  if (args.length < 2) {
+    return args;
+  }
+  const cloud = args[1];
+  if (!cloud || cloud.toLowerCase() !== "ssh") {
+    return args;
+  }
+
+  const out = [
+    ...args,
+  ];
+  const usage = "spawn <agent> ssh --host <ip-or-hostname> [--user <user>] [--port <port>] [--ssh-auth key|password]";
+
+  const takeFlagValue = (flags: string[]): string | undefined => {
+    const idx = out.findIndex((a, i) => i >= 2 && flags.includes(a));
+    if (idx === -1) {
+      return undefined;
+    }
+    const next = out[idx + 1];
+    if (!next || next.startsWith("-")) {
+      console.error(pc.red(`Error: ${pc.bold(out[idx])} requires a value`));
+      console.error(`\nUsage: ${pc.cyan(usage)}`);
+      process.exit(1);
+    }
+    out.splice(idx, 2);
+    return next;
+  };
+
+  const hostFlag = takeFlagValue([
+    "--host",
+  ]);
+  const userFlag = takeFlagValue([
+    "--user",
+    "-u",
+  ]);
+  const portFlag = takeFlagValue([
+    "--port",
+  ]);
+  const authFlag = takeFlagValue([
+    "--ssh-auth",
+  ]);
+
+  if (hostFlag) {
+    process.env.SPAWN_SSH_HOST = hostFlag;
+  }
+  if (userFlag) {
+    process.env.SPAWN_SSH_USER = userFlag;
+  }
+  if (portFlag) {
+    process.env.SPAWN_SSH_PORT = portFlag;
+  }
+  if (authFlag) {
+    process.env.SPAWN_SSH_AUTH = authFlag;
+  }
+
+  return out;
+}
+
 /** Parse -a/--agent <agent> and -c/--cloud <cloud> filter flags from args.
  *  Also accepts a bare positional arg as a filter (e.g. "spawn list claude"). */
 function parseListFilters(args: string[]): {
@@ -688,7 +751,7 @@ async function dispatchVerbAlias(
     return;
   }
   if (filteredArgs.length > 1) {
-    const remaining = filteredArgs.slice(1);
+    const remaining = extractSshRunFlags(filteredArgs.slice(1));
     warnExtraArgs(remaining, 2);
     await handleDefaultCommand(remaining[0], remaining[1], prompt, dryRun, debug, headless, outputFormat);
     return;
@@ -702,6 +765,7 @@ async function dispatchVerbAlias(
 /** Handle slash notation: "spawn claude/hetzner" -> "spawn claude hetzner" */
 async function dispatchSlashNotation(
   cmd: string,
+  filteredArgs: string[],
   prompt: string | undefined,
   dryRun: boolean,
   debug: boolean,
@@ -710,6 +774,15 @@ async function dispatchSlashNotation(
 ): Promise<boolean> {
   const parts = cmd.split("/");
   if (parts.length === 2 && parts[0] && parts[1]) {
+    const normalizedForSsh = extractSshRunFlags([
+      parts[0],
+      parts[1],
+      ...filteredArgs.slice(1),
+    ]);
+    if (normalizedForSsh.length >= 2) {
+      parts[0] = normalizedForSsh[0];
+      parts[1] = normalizedForSsh[1];
+    }
     if (!headless) {
       console.error(pc.dim(`Tip: use a space instead of slash: ${pc.cyan(`spawn ${parts[0]} ${parts[1]}`)}`));
       console.error();
@@ -794,7 +867,7 @@ async function dispatchCommand(
   }
 
   if (filteredArgs.length === 1 && cmd.includes("/")) {
-    if (await dispatchSlashNotation(cmd, prompt, dryRun, debug, headless, outputFormat)) {
+    if (await dispatchSlashNotation(cmd, filteredArgs, prompt, dryRun, debug, headless, outputFormat)) {
       return;
     }
   }
@@ -808,8 +881,9 @@ async function dispatchCommand(
     return;
   }
 
-  warnExtraArgs(filteredArgs, 2);
-  await handleDefaultCommand(filteredArgs[0], filteredArgs[1], prompt, dryRun, debug, headless, outputFormat);
+  const normalizedArgs = extractSshRunFlags(filteredArgs);
+  warnExtraArgs(normalizedArgs, 2);
+  await handleDefaultCommand(normalizedArgs[0], normalizedArgs[1], prompt, dryRun, debug, headless, outputFormat);
 }
 
 async function main(): Promise<void> {
